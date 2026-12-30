@@ -47,9 +47,8 @@ h1{font-size:30px;letter-spacing:.02em;margin:0 0 6px;font-weight:750}
 .search:focus{border-color:var(--accent)}
 .search::placeholder{color:var(--muted)}
 .results{
-  position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;
-  background:var(--surface);border:1px solid var(--line);border-radius:14px;
-  box-shadow:var(--shadow);max-height:min(46vh,320px);overflow-y:auto;
+  margin-top:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;
+  box-shadow:var(--shadow);max-height:min(38vh,260px);overflow-y:auto;
   -webkit-overflow-scrolling:touch;
 }
 .result{
@@ -83,14 +82,13 @@ h1{font-size:30px;letter-spacing:.02em;margin:0 0 6px;font-weight:750}
 #dish-name{margin:0 0 8px;font-size:27px;line-height:1.3;font-weight:750;letter-spacing:.01em}
 .intro{margin:0;color:var(--muted);font-size:14px;line-height:1.7}
 .intro:empty{display:none}
-.tabs{display:flex;border-bottom:1px solid var(--line);background:var(--surface)}
-.tab{
-  flex:1;border:0;background:none;color:var(--muted);padding:14px 8px;font-size:15px;
-  font-weight:650;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit;
+.block{padding:20px 22px 22px}
+.block + .block{border-top:1px solid var(--line)}
+.block-title{
+  font-size:17px;font-weight:750;margin:0 0 12px;display:flex;align-items:center;gap:9px;
 }
-.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
-.panel{padding:20px 22px 22px}
-.section-label{font-size:13px;font-weight:700;color:var(--muted);margin:0 0 10px;letter-spacing:.02em}
+.block-title::before{content:"";width:4px;height:17px;border-radius:2px;background:var(--accent)}
+.section-label{font-size:13px;font-weight:650;color:var(--muted);margin:0 0 10px;letter-spacing:.02em}
 .checklist{list-style:none;margin:0;padding:0}
 .checklist li{margin-bottom:2px}
 .check-label{
@@ -183,12 +181,8 @@ footer a{color:var(--muted)}
       <p class="intro" id="dish-intro"></p>
     </div>
 
-    <div class="tabs">
-      <button class="tab active" data-tab="buy">要买什么</button>
-      <button class="tab" data-tab="cook">怎么做</button>
-    </div>
-
-    <div class="panel" id="panel-buy">
+    <div class="block" id="panel-buy">
+      <h3 class="block-title">要买什么</h3>
       <p class="section-label">采购清单 · 点一下勾掉已买的</p>
       <ul class="checklist" id="checklist"></ul>
       <details class="amounts" id="amounts-box" hidden>
@@ -198,7 +192,8 @@ footer a{color:var(--muted)}
       <button class="copy-btn" id="copy">复制还没买的</button>
     </div>
 
-    <div class="panel" id="panel-cook" hidden>
+    <div class="block" id="panel-cook">
+      <h3 class="block-title">怎么做</h3>
       <p class="section-label">做法步骤</p>
       <ol class="steps" id="steps"></ol>
       <div class="tips" id="tips" hidden>
@@ -377,10 +372,11 @@ function renderResults(){
   const q = $("search").value.trim().toLowerCase();
   if(!q){ hideResults(); return; }
   const hits = INDEX.filter(r => r.name.toLowerCase().includes(q))
-    .sort((a,b) => (a.name.toLowerCase().startsWith(q) ? 0 : 1) - (b.name.toLowerCase().startsWith(q) ? 0 : 1))
-    .slice(0, 30);
-  $("results").innerHTML = hits.length
-    ? hits.map(r => `<button class="result" data-path="${esc(r.path)}">
+    .sort((a,b) => (a.name.toLowerCase().startsWith(q) ? 0 : 1) - (b.name.toLowerCase().startsWith(q) ? 0 : 1));
+  const exact = hits.find(r => r.name.toLowerCase() === q);
+  if(exact){ selectRecipe(exact); return; }
+  $("results").innerHTML = hits.slice(0, 30).length
+    ? hits.slice(0, 30).map(r => `<button class="result" data-path="${esc(r.path)}">
         <span>${esc(r.name)}</span><span class="r-cat">${esc(r.category)}</span>
       </button>`).join("")
     : `<div class="empty">没找到这道菜，换个关键词试试</div>`;
@@ -430,16 +426,10 @@ function renderCard(r){
     $("tips-list").innerHTML = r.tips.map(t=>`<li>${esc(t)}</li>`).join("");
   } else { $("tips").hidden = true; }
 
-  switchTab("buy");
   $("card").hidden = false;
   $("card").style.animation = "none";
   void $("card").offsetWidth;
   $("card").style.animation = "";
-}
-function switchTab(tab){
-  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab===tab));
-  $("panel-buy").hidden = tab !== "buy";
-  $("panel-cook").hidden = tab !== "cook";
 }
 async function draw(fromAgain){
   if(rolling) return;
@@ -506,9 +496,6 @@ document.addEventListener("click", e => {
 });
 $("draw").addEventListener("click", () => draw());
 $("again").addEventListener("click", () => draw(true));
-document.querySelector(".tabs").addEventListener("click", e => {
-  const b = e.target.closest(".tab"); if(b) switchTab(b.dataset.tab);
-});
 $("checklist").addEventListener("change", e => {
   const input = e.target; if(input.type !== "checkbox") return;
   const checked = store.get("ck:" + current.name);
